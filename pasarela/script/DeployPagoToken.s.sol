@@ -9,7 +9,7 @@ contract DeployPagoToken is Script {
         vm.startBroadcast();
         (, address deployer,) = vm.readCallers();
         // Ajustá el suministro inicial a lo definido en la Parte B (ej. 1_000_000 * 10**18)
-        token = new PagoToken(deployer, 1_000_000e18);
+        token = new PagoToken(deployer);
         vm.stopBroadcast();
 
         console.log("PagoToken desplegado en:", address(token));
