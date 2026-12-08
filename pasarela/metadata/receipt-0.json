@@ -1,0 +1,19 @@
+{
+  "name": "Recibo de pago #0",
+  "description": "Comprobante de un pago realizado en la pasarela de pagos.",
+  "image": "ipfs://bafkreicn7x2lrwirveqoddgrmwraimzgemkq4p4a24ku53ipqrje3djfpu",
+  "attributes": [
+    {
+      "trait_type": "Token de pago",
+      "value": "PASCR"
+    },
+    {
+      "trait_type": "Red",
+      "value": "Base Sepolia"
+    },
+    {
+      "trait_type": "Monto",
+      "value": "10"
+    }
+  ]
+}
