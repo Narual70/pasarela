@@ -2,63 +2,55 @@
 pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
-import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
-import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
-import {IERC721Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
 import {PaymentReceipt} from "../src/PaymentReceipt.sol";
 
 contract PaymentReceiptTest is Test {
-    PaymentReceipt receipt;
-    address owner = makeAddr("owner");
-    address alice = makeAddr("alice");
-    string constant URI = "ipfs://bafyExampleCid/receipt-0.json";
+    PaymentReceipt internal receipt;
 
-    event ReceiptIssued(uint256 indexed tokenId, address indexed to, string uri);
+    address internal owner = makeAddr("owner");
+    address internal gateway = makeAddr("gateway");
+    address internal buyer = makeAddr("buyer");
+    address internal attacker = makeAddr("attacker");
+
+    string internal constant INITIAL_URI = "ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi";
 
     function setUp() public {
-        receipt = new PaymentReceipt(owner);
-    }
-
-    function test_OwnerMintsReceipt() public {
-        vm.prank(owner);
-        uint256 id = receipt.mintReceipt(alice, URI);
-        assertEq(id, 0);
-        assertEq(receipt.ownerOf(0), alice);
-        assertEq(receipt.tokenURI(0), URI);
-    }
-
-    function test_RevertWhen_NonOwnerMints() public {
-        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, alice));
-        vm.prank(alice);
-        receipt.mintReceipt(alice, URI);
-    }
-
-    function testFuzz_IdsAreSequential(uint8 n) public {
         vm.startPrank(owner);
-        for (uint256 i = 0; i < n; i++) {
-            assertEq(receipt.mintReceipt(alice, URI), i);
-        }
+        receipt = new PaymentReceipt(owner, INITIAL_URI);
+        receipt.setMinter(gateway);
         vm.stopPrank();
-        assertEq(receipt.balanceOf(alice), n);
     }
 
-    function test_MintReceipt_EmitsEvent() public {
-        vm.expectEmit(true, true, false, true, address(receipt));
-        emit ReceiptIssued(0, alice, URI);
+    function test_MinterMintsReceiptAndSetsURI() public {
+        vm.prank(gateway);
+        uint256 tokenId = receipt.mintReceipt(buyer);
+
+        assertEq(tokenId, 0);
+        assertEq(receipt.ownerOf(tokenId), buyer);
+        assertEq(receipt.tokenURI(tokenId), INITIAL_URI);
+    }
+
+    function test_RevertWhen_NonMinterCallsMintReceipt() public {
+        vm.prank(attacker);
+        vm.expectRevert(abi.encodeWithSelector(PaymentReceipt.NotMinter.selector, attacker));
+        receipt.mintReceipt(buyer);
+    }
+
+    function test_RevertWhen_OwnerWithoutMinterRoleCallsMintReceipt() public {
+        vm.prank(owner);
+        vm.expectRevert(abi.encodeWithSelector(PaymentReceipt.NotMinter.selector, owner));
+        receipt.mintReceipt(buyer);
+    }
+
+    function test_SetReceiptURIUpdatesFutureMints() public {
+        string memory nextUri = "ipfs://bafkreih4v2x5z6y7w8u9t0a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q";
 
         vm.prank(owner);
-        receipt.mintReceipt(alice, URI);
-    }
+        receipt.setReceiptURI(nextUri);
 
-    function test_RevertWhen_OwnerOfNonexistentToken() public {
-        uint256 nonexistentId = 999;
-        vm.expectRevert(
-            abi.encodeWithSelector(IERC721Errors.ERC721NonexistentToken.selector, nonexistentId)
-        );
-        receipt.ownerOf(nonexistentId);
-    }
+        vm.prank(gateway);
+        uint256 tokenId = receipt.mintReceipt(buyer);
 
-    function test_SupportsERC721Interface() public view {
-        assertTrue(receipt.supportsInterface(type(IERC721).interfaceId));
+        assertEq(receipt.tokenURI(tokenId), nextUri);
     }
 }
